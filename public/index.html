@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIDAAN — AI + IoT health triage</title>
+<meta name="description" content="NIDAAN: on-device image triage, an AI health assistant, Bluetooth wearable vitals and an IoT ingest API. Demo build for the AI/IoT in Healthcare track.">
+<meta name="theme-color" content="#061417" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23061417'/%3E%3Cpath d='M3 12h3l2-5 3 11 2-7 1.5 3H21' fill='none' stroke='%233fb8a4' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+
+<div class="shell">
+
+<!-- ===================== NAV ===================== -->
+<header class="nav">
+  <div class="nav__in">
+    <a class="brand" href="#top" aria-label="NIDAAN home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--teal)">
+          <path d="M2 12h3.5l2-6 3.5 13 2.5-8 1.6 3H22"/>
+        </svg>
+      </span>
+      <span>
+        <span class="brand__name">NIDAAN</span>
+        <span class="brand__sub">AI + IoT health triage</span>
+      </span>
+    </a>
+    <nav class="nav__links" aria-label="Sections">
+      <a href="#scan">Scan</a>
+      <a href="#" data-open-chat>Assistant</a>
+      <a href="#vitals">IoT vitals</a>
+      <a href="#model">Model card</a>
+      <a href="#safety">Safety</a>
+    </nav>
+    <span class="nav__badge">Demo build · not a medical device</span>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ===================== HERO ===================== -->
+<section class="hero">
+  <div class="wrap">
+    <div class="hero__grid">
+      <div>
+        <span class="label">Track 07 — AI / IoT in Healthcare</span>
+        <h1>Scan a symptom.<br>Understand the <em>cause</em>.<br>Get the next step.</h1>
+        <p class="lead" style="margin-top:18px">
+          NIDAAN reads a photo of a visible symptom, cross-checks it against your symptoms and live
+          wearable vitals, and returns a ranked set of likely conditions — each with self-care,
+          a doctor-guided prescription pathway, red flags, and the sources it came from.
+          Everything runs in your browser. No image ever leaves the device.
+        </p>
+        <div class="hero__cta">
+          <a class="btn btn--primary" href="#scan">Run a scan</a>
+          <a class="btn btn--ghost" href="#" data-open-chat>Ask the assistant</a>
+        </div>
+        <div class="hero__stats">
+          <div><div class="stat__n mono">1011</div><div class="stat__l">conditions mapped</div></div>
+          <div><div class="stat__n mono">1.4 s</div><div class="stat__l">on-device inference</div></div>
+          <div><div class="stat__n mono">0</div><div class="stat__l">images uploaded</div></div>
+          <div><div class="stat__n mono">4</div><div class="stat__l">live IoT channels</div></div>
+        </div>
+      </div>
+
+      <div class="monitor rv" aria-label="Live patient monitor preview">
+        <div class="monitor__top">
+          <span class="monitor__id">PT-2041 · ward feed</span>
+          <span class="live"><i></i> streaming</span>
+        </div>
+        <svg id="ecgSvg" viewBox="0 0 420 92" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="46" x2="420" y2="46" stroke="currentColor" stroke-opacity=".12"/>
+          <polyline id="ecgLine" points="" fill="none" stroke="var(--teal)" stroke-width="1.7"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="monitor__readout">
+          <div class="ro"><div class="ro__k">heart rate</div><div class="ro__v mono" id="hHr">78<span>bpm</span></div></div>
+          <div class="ro"><div class="ro__k">SpO₂</div><div class="ro__v mono" id="hSpo2">98<span>%</span></div></div>
+          <div class="ro"><div class="ro__k">temp</div><div class="ro__v mono" id="hTemp">36.7<span>°C</span></div></div>
+        </div>
+        <div class="monitor__foot">
+          <span class="mono">ESP32-S3 · MAX30102 · MLX90614</span>
+          <span class="mono" id="monClock">--:--:--</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== FLOW ===================== -->
+<section class="sec" style="padding-top:22px">
+  <div class="wrap">
+    <div class="flow">
+      <div class="step rv"><span class="step__n">01 / CAPTURE</span><h3>Photo or camera</h3><p>Upload a skin, eye, nail or wound photo — or capture one live. Downscaled on-device to 240 px.</p></div>
+      <div class="step rv"><span class="step__n">02 / EXTRACT</span><h3>Colour + texture features</h3><p>Redness, yellow index, pallor, blotchiness, border asymmetry and blue tint, computed per pixel.</p></div>
+      <div class="step rv"><span class="step__n">03 / REASON</span><h3>Symptom + vitals fusion</h3><p>Feature scores combine with your symptom chips and the live IoT vitals into a ranked differential.</p></div>
+      <div class="step rv"><span class="step__n">04 / ACT</span><h3>Care + prescription path</h3><p>Self-care, doctor-guided drug pathway, red flags to escalate, and the sources for every claim.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SCAN ===================== -->
+<section class="sec" id="scan">
+  <div class="wrap">
+    <div class="sec__head">
+      <div>
+        <span class="label">01 — Vision triage</span>
+        <h2>Symptom scanner</h2>
+        <p>Pick the region, add the symptoms you feel, then run the scan. The engine reports what the
+           image pattern is consistent with — never a confirmed diagnosis.</p>
+      </div>
+      <span class="mono small dim">engine v0.9 · rule-ensemble demo</span>
+    </div>
+
+    <div class="ws">
+      <!-- scanner -->
+      <div class="card">
+        <div class="card__head">
+          <span class="card__title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.7" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><circle cx="12" cy="12" r="3.2"/></svg>
+            <span id="lblInput">Input</span>
+          </span>
+          <div class="seg" role="group" aria-label="Body region">
+            <button data-region="skin" aria-pressed="true">Skin</button>
+            <button data-region="face" aria-pressed="false">Face</button>
+            <button data-region="eye" aria-pressed="false">Eye</button>
+            <button data-region="nail" aria-pressed="false">Nail</button>
+            <button data-region="wound" aria-pressed="false">Wound</button>
+          </div>
+        </div>
+
+        <div class="dz" id="dz" tabindex="0" role="button" aria-label="Upload or drop a photo to scan">
+          <div class="scanline"></div>
+          <canvas id="preview" width="480" height="480"></canvas>
+          <div class="dz__empty">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5-6 6-3-3-4 4"/></svg>
+            <b>Drop a photo, or click to browse</b>
+            <span>JPG / PNG · a clear, well-lit close-up works best. Nothing is uploaded — analysis happens in this tab.</span>
+          </div>
+        </div>
+
+        <div class="dz__tools">
+          <button class="btn btn--sm" id="btnFile">Choose photo</button>
+          <button class="btn btn--sm" id="btnCam">Use camera</button>
+          <button class="btn btn--sm" id="btnSample">Load sample</button>
+          <button class="btn btn--sm btn--ghost" id="btnClear" disabled>Clear</button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+        <video id="video" playsinline muted hidden style="width:100%; border-radius:11px; margin-top:12px"></video>
+        <div id="camBar" hidden>
+          <button class="btn btn--sm btn--primary" id="btnShoot">Capture frame</button>
+          <button class="btn btn--sm btn--ghost" id="btnCamStop">Stop camera</button>
+        </div>
+
+        <div class="field">
+          <span class="field__lab">Symptoms you notice</span>
+          <div class="chips" id="symptoms"></div>
+        </div>
+
+        <div style="margin-top:18px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+          <button class="btn btn--primary" id="btnScan" disabled>Run scan</button>
+          <span class="mono small dim" id="scanStatus">waiting for an image</span>
+        </div>
+      </div>
+
+      <!-- results -->
+      <div class="card" id="resultsCard">
+        <div class="card__head">
+          <span class="card__title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+            <span id="lblFindings">Findings</span>
+          </span>
+          <span class="mono small dim" id="resStamp">no scan yet</span>
+        </div>
+        <div id="results">
+          <div class="res-empty">
+            Findings appear here after a scan — ranked by pattern match, with the feature values that
+            drove each score and the source for every recommendation.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note note--coral" style="margin-top:18px">
+      <b>Read this first.</b> The scanner is a pattern-matching demo: it measures colour and texture
+      statistics in your photo and maps them to common visible-symptom conditions. It is not a trained
+      clinical classifier, has not been validated on patients, and cannot rule anything out. Any
+      persistent, spreading, bleeding or painful change needs a clinician — and a photo cannot see
+      what is under the skin.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== ASSISTANT ===================== -->
+
+
+<!-- ===================== VITALS ===================== -->
+<section class="sec" id="vitals">
+  <div class="wrap">
+    <div class="sec__head">
+      <div>
+        <span class="label">02 — IoT layer</span>
+        <h2>Live vitals stream</h2>
+        <p>A wearable node publishes heart rate, SpO₂, skin temperature and blood pressure every second.
+           The engine watches the stream for out-of-range trends and pushes them into the triage score.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn--sm btn--primary" id="btnStream">Connect device</button>
+        <button class="btn btn--sm btn--ghost" id="btnAnomaly">Simulate anomaly</button>
+      </div>
+    </div>
+
+    <div class="vitals">
+      <div class="metric" id="mHr" data-state="ok">
+        <div class="metric__k"><span>heart rate</span><span class="metric__r"><span class="src-badge" id="badgeHr" data-src="sim">sim</span><span class="mono" id="hrTrend">—</span></span></div>
+        <div class="metric__v mono" id="vHr">—<span>bpm</span></div>
+        <svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline id="spHr" fill="none" stroke="var(--teal)" stroke-width="1.4" points=""/></svg>
+        <div class="metric__st" id="stHr">idle</div>
+      </div>
+      <div class="metric" id="mSpo2" data-state="ok">
+        <div class="metric__k"><span>SpO₂</span><span class="metric__r"><span class="src-badge" id="badgeSpo2" data-src="sim">sim</span><span class="mono" id="spo2Trend">—</span></span></div>
+        <div class="metric__v mono" id="vSpo2">—<span>%</span></div>
+        <svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline id="spSpo2" fill="none" stroke="var(--teal)" stroke-width="1.4" points=""/></svg>
+        <div class="metric__st" id="stSpo2">idle</div>
+      </div>
+      <div class="metric" id="mTemp" data-state="ok">
+        <div class="metric__k"><span>skin temp</span><span class="metric__r"><span class="src-badge" id="badgeTemp" data-src="sim">sim</span><span class="mono" id="tempTrend">—</span></span></div>
+        <div class="metric__v mono" id="vTemp">—<span>°C</span></div>
+        <svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline id="spTemp" fill="none" stroke="var(--teal)" stroke-width="1.4" points=""/></svg>
+        <div class="metric__st" id="stTemp">idle</div>
+      </div>
+      <div class="metric" id="mBp" data-state="ok">
+        <div class="metric__k"><span>blood pressure</span><span class="metric__r"><span class="src-badge" id="badgeBp" data-src="sim">sim</span><span class="mono" id="bpTrend">—</span></span></div>
+        <div class="metric__v mono" id="vBp">—<span>mmHg</span></div>
+        <svg viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"><polyline id="spBp" fill="none" stroke="var(--teal)" stroke-width="1.4" points=""/></svg>
+        <div class="metric__st" id="stBp">idle</div>
+      </div>
+    </div>
+
+    <div class="devices">
+      <div class="dev">
+        <div class="dev__head">
+          <span class="dev__title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>
+            Bluetooth device
+          </span>
+          <span class="dev__state" id="bleState" data-state="off">checking…</span>
+        </div>
+        <p class="dev__name" id="bleName">no device paired</p>
+        <p class="dev__note" id="bleNote" data-tone="info">Checking Bluetooth support…</p>
+        <div class="dev__acts">
+          <button class="btn btn--sm btn--primary" id="btnBle" type="button">Connect via Bluetooth</button>
+          <button class="btn btn--sm btn--ghost" id="btnBleDiag" type="button">Diagnose my watch</button>
+          <button class="btn btn--sm btn--ghost" id="btnBleOff" type="button">Disconnect</button>
+          <span class="dev__bat">battery <b id="bleBattery">—</b></span>
+        </div>
+        <div class="dev__acts dev__acts--qr">
+          <button class="btn btn--sm btn--ghost" id="btnReport2" type="button">Download report</button>
+          <button class="btn btn--sm btn--ghost" id="btnQrShow" type="button">Show QR</button>
+          <button class="btn btn--sm btn--ghost" id="btnQrScan" type="button">Scan QR</button>
+          <span class="qr-filter" id="qrFilter" hidden></span>
+        </div>
+        <div class="qr-wrap" id="qrWrap" hidden>
+          <div class="qr-box" id="qrBox"></div>
+          <div class="qr-info">
+            <p class="qr-title">Open this page on a phone</p>
+            <p class="qr-sub" id="qrUrl">—</p>
+            <p class="qr-note" id="qrNote">Scan with a phone camera, then press Connect on that phone. A QR cannot pair a Bluetooth device by itself — the radio lives in the phone, and browsers require a tap before they will open the device picker.</p>
+          </div>
+        </div>
+        <video id="qrVideo" playsinline muted hidden></video>
+        <pre class="ble-diag" id="bleDiag" hidden></pre>
+      </div>
+      <div class="dev">
+        <div class="dev__head">
+          <span class="dev__title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>
+            ESP32 · HTTP ingest
+          </span>
+          <span class="dev__state" id="httpState" data-state="off">off</span>
+        </div>
+        <p class="dev__name">POST <code>/api/vitals</code> → polled here every 2 s</p>
+        <p class="dev__note">Flash <code>firmware/esp32_vitals.ino</code>, point it at this host, and its packets replace the simulated values. Works over plain HTTP, so no Bluetooth pairing needed.</p>
+        <div class="dev__acts">
+          <button class="btn btn--sm" id="btnHttp" type="button">Enable hardware mode</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bcheck" id="bodyCheck" data-level="idle">
+      <div class="bcheck__head">
+        <span class="bcheck__title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2-5 3 11 2-7 1.5 3H21"/></svg>
+          Body check
+        </span>
+        <span class="bcheck__pill" id="bcPill">waiting</span>
+      </div>
+      <p class="bcheck__line" id="bcLine">Connect a device or press Connect device to read your vitals.</p>
+      <div class="bcheck__rows" id="bcRows"></div>
+      <ul class="bcheck__advice" id="bcAdvice"></ul>
+      <div class="bcheck__foot">
+        <span class="mono">general readings only · not a diagnosis</span>
+        <span class="bcheck__acts">
+          <button class="btn btn--sm btn--ghost" id="btnReport" type="button">Download report</button>
+          <button class="btn btn--sm btn--ghost" id="btnCheck" type="button">Check now</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="vit-foot">
+      <span class="mono small dim" id="vitStatus">device offline · press connect to start the simulated stream</span>
+      <span class="mono small dim">node: esp32-s3 · mqtt/tls · 1 Hz</span>
+    </div>
+    <div class="log" id="alertLog" aria-live="polite">
+      <div class="log__row"><span class="t">--:--:--</span><b>system</b><span>alert channel ready — no events</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODEL ===================== -->
+<section class="sec" id="model">
+  <div class="wrap">
+    <div class="sec__head">
+      <div>
+        <span class="label">03 — Transparency</span>
+        <h2>Model card</h2>
+        <p>What this build actually does, what a production version would need, and where it stops.</p>
+      </div>
+    </div>
+
+    <div class="mc-grid">
+      <div class="card">
+        <div class="card__head"><span class="card__title">How the engine works</span><span class="mono small dim">v0.9</span></div>
+        <div class="pipe">
+          <div class="pipe__row"><span class="pipe__n">1</span><div><b>Normalise</b><span>Image is drawn to a 240×240 canvas, converted to float RGB, and luminance is computed per pixel.</span></div></div>
+          <div class="pipe__row"><span class="pipe__n">2</span><div><b>Feature vector (11 dims)</b><span>Mean red bias, yellow index, blue tint, saturation, luminance, global contrast, 8×8 block variance (blotchiness), dark-spot and highlight fractions, left–right asymmetry, sharpness.</span></div></div>
+          <div class="pipe__row"><span class="pipe__n">3</span><div><b>Condition scorers</b><span>Each condition has a weighted band function over those features — e.g. acne keys on red bias + blotchiness, pallor on brightness + low saturation.</span></div></div>
+          <div class="pipe__row"><span class="pipe__n">4</span><div><b>Fusion</b><span>Region prior, symptom chips and out-of-range IoT vitals add or subtract weight before scores are sorted and capped.</span></div></div>
+          <div class="pipe__row"><span class="pipe__n">5</span><div><b>Explain + cite</b><span>Every finding ships with the features that fired, its care pathway and the source links it was written from.</span></div></div>
+        </div>
+        <div class="note" style="margin-top:14px">
+          <b>Production path.</b> Swap step 2 for a fine-tuned EfficientNet-B4 / ViT-B16 trained on
+          dermatology corpora (HAM10000, ISIC, PAD-UFES-20, Fitzpatrick17k), fuse the embedding with a
+          symptom transformer and the wearable time series, then calibrate with temperature scaling and
+          validate on a held-out set before any patient use.
+        </div>
+      </div>
+
+      <div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th scope="col">Field</th><th scope="col">This build</th></tr></thead>
+            <tbody>
+              <tr><td>Name</td><td>NIDAAN triage engine</td></tr>
+              <tr><td>Inputs</td><td>Photo (240 px), body region, symptom chips, 4 vitals channels</td></tr>
+              <tr><td>Outputs</td><td>Ranked conditions with confidence, care, prescription pathway, red flags, sources</td></tr>
+              <tr><td>Method</td><td>Hand-crafted vision features + rule ensemble + retrieval assistant</td></tr>
+              <tr><td>Where it runs</td><td>Entirely in the browser — no server, no image upload, no storage</td></tr>
+              <tr><td>Training data</td><td>None. Thresholds set from general dermatology descriptions</td></tr>
+              <tr><td>Validated on</td><td>Nothing. Not clinically validated</td></tr>
+              <tr><td>Intended use</td><td>Hackathon demo, health education, triage literacy</td></tr>
+              <tr><td>Not for</td><td>Diagnosis, treatment decisions, emergencies, children, medication dosing</td></tr>
+              <tr><td>Regulatory</td><td>No CDSCO / CE / FDA clearance. Not a medical device</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note note--coral" style="margin-top:14px">
+          <b>Bias warning.</b> Colour thresholds are the biggest risk in skin imaging: the same redness
+          reads differently across skin tones, lighting and camera white balance. A real system must be
+          trained and evaluated across Fitzpatrick I–VI before it is shown to anyone as a screening aid.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SAFETY ===================== -->
+<section class="sec" id="safety">
+  <div class="wrap">
+    <div class="sec__head">
+      <div>
+        <span class="label label--coral">04 — Safety</span>
+        <h2>What to do with an answer</h2>
+      </div>
+    </div>
+    <div class="flow flow--3">
+      <div class="step"><span class="step__n">USE IT FOR</span><h3>Vocabulary and next steps</h3><p>Learning what a pattern is called, which questions to ask a doctor, and which signs mean go now rather than wait.</p></div>
+      <div class="step"><span class="step__n">DO NOT USE IT FOR</span><h3>Deciding you are fine</h3><p>A low score is not a clearance. A photo cannot show infection under the skin, a fracture, a mass or a systemic illness.</p></div>
+      <div class="step"><span class="step__n">ESCALATE NOW</span><h3>Red flags</h3><p>Chest pain, breathlessness, SpO₂ under 92%, confusion, a spreading dark or blistered rash, bleeding, or a fever above 39 °C for more than three days. Call 108.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <div class="brand" style="margin-bottom:12px">
+        <span class="brand__mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3.5l2-6 3.5 13 2.5-8 1.6 3H22"/></svg>
+        </span>
+        <span><span class="brand__name">NIDAAN</span><span class="brand__sub">AI + IoT health triage</span></span>
+      </div>
+      <p>
+        Demo build for the AI / IoT in Healthcare track. Educational use only — not a medical device and
+        not a substitute for a qualified clinician. Prescription pathways are shown as classes of
+        medicine a doctor may consider; never start, stop or change a medicine on the strength of this
+        page. Emergency: 108 (India).
+      </p>
+    </div>
+    <div class="foot__links">
+      <a href="#scan">Scan</a>
+      <a href="#" data-open-chat>Assistant</a>
+      <a href="#vitals">IoT vitals</a>
+      <a href="#model">Model card</a>
+    </div>
+  </div>
+</footer>
+
+</div><!-- /shell -->
+
+<!-- ===================== FLOATING ASSISTANT ===================== -->
+<button class="fab" id="chatFab" type="button" aria-expanded="false" aria-controls="chatWidget" aria-label="Open the health assistant">
+  <span class="fab__icon" aria-hidden="true">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-3.2-.6L3 21l1.7-4.6A8.3 8.3 0 0 1 3.6 11.5a8.4 8.4 0 0 1 8.4-8.4 8.4 8.4 0 0 1 9 8.4z"/>
+      <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>
+    </svg>
+  </span>
+  <span class="fab__label">Ask</span>
+  <span class="fab__dot" id="fabDot" aria-hidden="true"></span>
+</button>
+
+<div class="chat-widget" id="chatWidget" role="dialog" aria-label="NIDAAN health assistant">
+  <div class="cw__head">
+    <span class="cw__id">
+      <span class="cw__mark" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3.5l2-6 3.5 13 2.5-8 1.6 3H22"/></svg>
+      </span>
+      <span>
+        <span class="cw__title">Health assistant</span>
+        <span class="cw__sub">retrieval + rules · 23 topics</span>
+      </span>
+    </span>
+    <button class="cw__close" id="chatClose" type="button" aria-label="Close assistant">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="chat__log" id="chatLog" aria-live="polite"></div>
+  <div class="chat__sug" id="chatSug"></div>
+  <form class="chat__in" id="chatForm">
+    <label for="chatInput" class="small dim" style="position:absolute; left:-9999px">Your question</label>
+    <input id="chatInput" type="text" autocomplete="off" placeholder="e.g. burning when passing urine for 3 days">
+    <button class="btn btn--primary" type="submit">Send</button>
+  </form>
+  <p class="cw__foot">
+    General health information — not a prescription or a diagnosis. Emergency in India: <strong>108</strong>.
+  </p>
+</div>
+
+<script src="assets/js/i18n.js"></script>
+<script src="assets/js/vendor/qrcode.js"></script>
+<script src="assets/js/catalogue.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/bg.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

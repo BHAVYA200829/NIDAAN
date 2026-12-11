@@ -1,0 +1,15 @@
+{
+  "name": "nidaan-health-triage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NIDAAN - AI + IoT health triage. On-device image triage, health assistant, Web Bluetooth wearables and an HTTP vitals ingest API.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "static": "python3 -m http.server 8080 --directory public"
+  },
+  "keywords": ["health", "iot", "bluetooth", "triage", "hackathon"],
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "NIDAAN — AI + IoT health triage",
+  "short_name": "NIDAAN",
+  "description": "Scan a visible symptom, ask the health assistant, and read live wearable vitals.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#061417",
+  "theme_color": "#061417",
+  "categories": ["health", "medical", "productivity"],
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
